@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080b10">
+<title>BK Engineering | Yönetim Paneli</title>
+<style>
+:root{color-scheme:dark;--bg:#070a0f;--panel:#111821;--line:#ffffff24;--muted:#aab5c1;--white:#f4f6f8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:14px Arial,Helvetica,sans-serif}
+header{height:70px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(5%,calc((100% - 1120px)/2));background:#090d13}
+a{color:inherit;text-decoration:none}.brand{font-weight:800;letter-spacing:.18em}.brand span{font-weight:300;color:#9ca8b5}
+main{width:min(1120px,90%);margin:65px auto 100px}h1{font-size:clamp(34px,5vw,58px);font-weight:500;letter-spacing:-.04em;margin:0 0 12px}h2{font-size:15px;letter-spacing:.14em;margin:0 0 20px}.sub{color:var(--muted);line-height:1.7;max-width:680px;margin:0 0 28px}
+.panel{background:var(--panel);border:1px solid var(--line);padding:24px;margin:18px 0;border-radius:8px}.login{max-width:480px;margin:35px auto}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:flex;flex-direction:column;gap:8px}.full{grid-column:1/-1}label{color:var(--muted);font-size:10px;letter-spacing:.12em}
+input,textarea,select{width:100%;background:#080d13;color:white;border:1px solid #ffffff35;padding:13px;border-radius:4px;font:inherit;min-height:44px}textarea{min-height:110px;resize:vertical}
+button{cursor:pointer;border:1px solid #ffffff65;background:#f3f5f7;color:#080b10;padding:12px 17px;border-radius:3px;font-weight:800;font-size:10px;letter-spacing:.12em;min-height:42px}button.secondary{background:transparent;color:#f3f5f7}button.danger{background:#40191e;border-color:#9d555d;color:white}button:disabled{opacity:.55;cursor:wait}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.status{min-height:20px;color:#bec9d4;font-size:12px;line-height:1.6;margin:14px 0 0}.status.error{color:#ff9b9b}.status.ok{color:#8fe0ae}
+.notice{border:1px solid #8d9dad55;padding:13px 15px;color:#c1cbd5;line-height:1.65;font-size:12px;margin-bottom:18px;border-radius:4px}
+.row{border-top:1px solid var(--line);padding:14px 0;display:flex;justify-content:space-between;gap:18px;align-items:center}.row strong{display:block;font-size:13px}.row small{display:block;color:var(--muted);margin-top:6px}.rowActions{display:flex;gap:7px;flex-shrink:0}
+.hidden{display:none!important}.topline{display:flex;align-items:center;justify-content:space-between;gap:15px}.empty{color:var(--muted);font-size:12px;padding:15px 0}
+@media(max-width:650px){main{margin:40px auto 70px}.panel{padding:17px}.grid{grid-template-columns:1fr}.full{grid-column:auto}.row{align-items:flex-start;flex-direction:column}.rowActions{width:100%}.topline{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./">BK <span>/</span> ENGINEERING</a><a href="./" class="secondary">← PORTFÖYE DÖN</a></header>
+<main>
+<div class="eyebrow" style="font-size:10px;letter-spacing:.2em;color:#9eacba;margin-bottom:14px">ÖZEL ALAN / YÖNETİM</div>
+<h1>YÖNETİM PANELİ</h1>
+<p class="sub">Projelerini ve proje bileşenlerini buradan yönet. Bu alan yalnızca tanımlı yönetici hesabına açıktır.</p>
+<div id="connectionNotice" class="notice">Supabase bağlantısı kontrol ediliyor…</div>
+<section id="loginPanel" class="panel login">
+<h2>YÖNETİCİ GİRİŞİ</h2>
+<form id="loginForm" novalidate>
+<div class="grid">
+<div class="field full"><label for="email">E-POSTA</label><input id="email" name="email" type="email" autocomplete="username" required placeholder="E-posta adresin"></div>
+<div class="field full"><label for="password">ŞİFRE</label><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Şifren"></div>
+</div>
+<div class="actions"><button id="loginButton" type="submit">GİRİŞ YAP</button></div>
+<p id="loginStatus" class="status" aria-live="polite">Yönetim paneline erişmek için giriş yap.</p>
+</form>
+</section>
+<section id="workspace" class="hidden">
+<div class="topline"><div class="notice" style="flex:1;margin:0">Oturum açıldı. Değişiklikler Supabase veritabanına kaydedilir.</div><button id="logoutButton" type="button" class="secondary">ÇIKIŞ YAP</button></div>
+<section class="panel">
+<h2 id="projectFormHeading">YENİ PROJE EKLE</h2>
+<form id="projectForm">
+<input id="projectId" type="hidden">
+<div class="grid">
+<div class="field"><label for="projectTitle">PROJE ADI</label><input id="projectTitle" required maxlength="120" placeholder="Örn. Mini Turbojet Tasarımı"></div>
+<div class="field"><label for="projectCategory">KATEGORİ</label><select id="projectCategory"><option>Turbomachinery</option><option>Automotive</option><option>Aerospace</option><option>Marine</option><option>Mechanical Design</option><option>CFD &amp; Simulation</option><option>Manufacturing</option><option>Other</option></select></div>
+<div class="field full"><label for="projectDescription">PROJE AÇIKLAMASI</label><textarea id="projectDescription" required maxlength="3000" placeholder="Projenin amacı, tasarım yaklaşımı ve analizleri"></textarea></div>
+</div>
+<div class="actions"><button id="saveProjectButton" type="submit">PROJEYİ KAYDET</button><button id="clearProjectButton" type="button" class="secondary">FORMU TEMİZLE</button></div>
+<p id="projectStatus" class="status" aria-live="polite"></p>
+</form>
+</section>
+<section class="panel">
+<h2>KAYITLI PROJELER</h2><div id="projectList" class="empty">Projeler yükleniyor…</div>
+</section>
+<section class="panel">
+<h2>PROJE BİLEŞENİ EKLE</h2>
+<form id="partForm">
+<div class="grid">
+<div class="field full"><label for="partProject">BAĞLI PROJE</label><select id="partProject" required></select></div>
+<div class="field"><label for="partName">PARÇA ADI</label><input id="partName" required placeholder="Örn. Kompresör gövdesi"></div>
+<div class="field"><label for="partNumber">PARÇA NUMARASI</label><input id="partNumber" placeholder="PRT-001"></div>
+<div class="field"><label for="partMaterial">MALZEME</label><input id="partMaterial" placeholder="Al 7075-T6"></div>
+<div class="field full"><label for="partDescription">TEKNİK AÇIKLAMA</label><textarea id="partDescription" placeholder="İşlevi ve teknik özellikleri"></textarea></div>
+</div>
+<div class="actions"><button type="submit">BİLEŞENİ EKLE</button></div><p id="partStatus" class="status" aria-live="polite"></p>
+</form>
+<div id="partList" class="empty">Henüz bileşen yok.</div>
+</section>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./config.js"></script>
+<script>
+(function(){
+"use strict";
+const cfg=window.BK_CONFIG||{};
+const $=id=>document.getElementById(id);
+let client=null,currentUser=null,projects=[],parts=[];
+function status(id,message,type=""){const el=$(id);el.textContent=message;el.className="status"+(type?" "+type:"");}
+function safe(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+function showWorkspace(show){$("loginPanel").classList.toggle("hidden",show);$("workspace").classList.toggle("hidden",!show);}
+function init(){
+ if(!cfg.supabaseUrl||!cfg.supabaseAnonKey){$("connectionNotice").textContent="Bağlantı ayarları eksik: config.js içindeki Supabase URL ve Publishable Key değerlerini kontrol et.";return;}
+ if(!window.supabase||typeof window.supabase.createClient!=="function"){$("connectionNotice").textContent="Supabase istemcisi yüklenemedi. İnternet bağlantısını veya CDN erişimini kontrol et.";return;}
+ try{client=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);$("connectionNotice").textContent="Supabase bağlantı ayarları yüklendi. Yönetici hesabıyla giriş yapabilirsin.";}
+ catch(error){$("connectionNotice").textContent="Supabase başlatılamadı: "+error.message;return;}
+ $("loginForm").addEventListener("submit",handleLogin);
+ $("logoutButton").addEventListener("click",handleLogout);
+ $("projectForm").addEventListener("submit",saveProject);
+ $("clearProjectButton").addEventListener("click",clearProjectForm);
+ $("partForm").addEventListener("submit",savePart);
+ client.auth.getSession().then(({data,error})=>{
+  if(error){status("loginStatus","Oturum kontrolü başarısız: "+error.message,"error");return;}
+  if(data.session)acceptUser(data.session.user);
+ }).catch(error=>status("loginStatus","Oturum hatası: "+error.message,"error"));
+}
+async function handleLogin(event){
+ event.preventDefault();
+ const email=$("email").value.trim(),password=$("password").value;
+ if(!email||!password){status("loginStatus","E-posta ve şifreyi doldur.","error");return;}
+ if(!client){status("loginStatus","Supabase başlatılamadı. Üstteki bağlantı uyarısını kontrol et.","error");return;}
+ const button=$("loginButton");button.disabled=true;button.textContent="GİRİŞ YAPILIYOR…";
+ try{
+  const {data,error}=await client.auth.signInWithPassword({email,password});
+  if(error)throw error;
+  await acceptUser(data.user);
+ }catch(error){status("loginStatus","Giriş başarısız: "+(error.message||"Bilinmeyen hata"),"error");}
+ finally{button.disabled=false;button.textContent="GİRİŞ YAP";}
+}
+async function acceptUser(authUser){
+ if(!authUser){status("loginStatus","Kullanıcı oturumu alınamadı.","error");return;}
+ if(!cfg.adminUserId||authUser.id!==cfg.adminUserId){
+  await client.auth.signOut();currentUser=null;showWorkspace(false);
+  status("loginStatus","Bu e-posta hesabı yönetici UID'siyle eşleşmiyor. Supabase Authentication > Users bölümünü ve config.js dosyasını kontrol et.","error");return;
+ }
+ currentUser=authUser;showWorkspace(true);status("loginStatus","Giriş başarılı.","ok");
+ await loadData();
+}
+async function handleLogout(){
+ try{await client.auth.signOut();}catch(error){status("projectStatus","Çıkış sırasında hata: "+error.message,"error");}
+ currentUser=null;showWorkspace(false);$("password").value="";status("loginStatus","Oturum kapatıldı.");
+}
+async function loadData(){
+ $("projectList").textContent="Projeler yükleniyor…";
+ const projectResult=await client.from("projects").select("*").order("created_at",{ascending:false});
+ if(projectResult.error){$("projectList").textContent="Projeler okunamadı: "+projectResult.error.message;status("projectStatus","Veritabanı okuma hatası. RLS SELECT politikasını kontrol et.","error");return;}
+ projects=projectResult.data||[];
+ const partResult=await client.from("project_parts").select("*").order("created_at",{ascending:true});
+ if(partResult.error){parts=[];status("partStatus","Bileşenler okunamadı: "+partResult.error.message,"error");}else{parts=partResult.data||[];}
+ renderLists();
+}
+function renderLists(){
+ $("projectList").innerHTML=projects.length?projects.map(p=>'<div class="row"><div><strong>'+safe(p.title)+'</strong><small>'+safe(p.category)+' · '+parts.filter(x=>x.project_id===p.id).length+' bileşen</small></div><div class="rowActions"><button type="button" class="secondary" data-edit="'+safe(p.id)+'">DÜZENLE</button><button type="button" class="danger" data-delete="'+safe(p.id)+'">SİL</button></div></div>').join(""):'<div class="empty">Henüz proje yok. İlk projenin bilgilerini yukarıdan ekleyebilirsin.</div>';
+ $("projectList").querySelectorAll("[data-edit]").forEach(button=>button.addEventListener("click",()=>editProject(button.dataset.edit)));
+ $("projectList").querySelectorAll("[data-delete]").forEach(button=>button.addEventListener("click",()=>deleteProject(button.dataset.delete)));
+ $("partProject").innerHTML=projects.map(p=>'<option value="'+safe(p.id)+'">'+safe(p.title)+'</option>').join("");
+ $("partList").innerHTML=parts.length?parts.map(p=>'<div class="row"><div><strong>'+safe(p.name)+'</strong><small>'+safe(p.part_number||"—")+' · '+safe(p.material||"—")+' · '+safe(projects.find(x=>x.id===p.project_id)?.title||"Proje")+'</small></div><div class="rowActions"><button type="button" class="danger" data-part-delete="'+safe(p.id)+'">SİL</button></div></div>').join(""):'<div class="empty">Henüz bileşen eklenmemiş.</div>';
+ $("partList").querySelectorAll("[data-part-delete]").forEach(button=>button.addEventListener("click",()=>deletePart(button.dataset.partDelete)));
+}
+async function saveProject(event){
+ event.preventDefault();if(!currentUser)return;
+ const title=$("projectTitle").value.trim(),category=$("projectCategory").value,description=$("projectDescription").value.trim();
+ if(!title||!description){status("projectStatus","Proje adı ve açıklaması zorunlu.","error");return;}
+ const id=$("projectId").value;
+ const button=$("saveProjectButton");button.disabled=true;
+ try{
+  const payload={title,category,description,updated_at:new Date().toISOString()};
+  const result=id?await client.from("projects").update(payload).eq("id",id):await client.from("projects").insert(payload);
+  if(result.error)throw result.error;
+  clearProjectForm();await loadData();status("projectStatus",id?"Proje güncellendi.":"Yeni proje kaydedildi.","ok");
+ }catch(error){status("projectStatus","Kayıt hatası: "+error.message,"error");}
+ finally{button.disabled=false;}
+}
+function editProject(id){
+ const p=projects.find(item=>item.id===id);if(!p)return;
+ $("projectId").value=p.id;$("projectTitle").value=p.title;$("projectCategory").value=p.category;$("projectDescription").value=p.description;
+ $("projectFormHeading").textContent="PROJEYİ DÜZENLE";$("saveProjectButton").textContent="DEĞİŞİKLİKLERİ KAYDET";
+ $("projectFormHeading").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function clearProjectForm(){
+ $("projectForm").reset();$("projectId").value="";$("projectFormHeading").textContent="YENİ PROJE EKLE";$("saveProjectButton").textContent="PROJEYİ KAYDET";
+}
+async function deleteProject(id){
+ const p=projects.find(item=>item.id===id);if(!p||!confirm('"'+p.title+'" projesi ve bağlı bileşenleri silinsin mi?'))return;
+ try{const {error}=await client.from("projects").delete().eq("id",id);if(error)throw error;await loadData();status("projectStatus","Proje silindi.","ok");}
+ catch(error){status("projectStatus","Silme hatası: "+error.message,"error");}
+}
+async function savePart(event){
+ event.preventDefault();if(!currentUser)return;
+ const payload={project_id:$("partProject").value,name:$("partName").value.trim(),part_number:$("partNumber").value.trim(),material:$("partMaterial").value.trim(),description:$("partDescription").value.trim()};
+ if(!payload.project_id||!payload.name){status("partStatus","Bir proje seç ve parça adını yaz.","error");return;}
+ try{const {error}=await client.from("project_parts").insert(payload);if(error)throw error;$("partForm").reset();await loadData();status("partStatus","Bileşen kaydedildi.","ok");}
+ catch(error){status("partStatus","Bileşen kayıt hatası: "+error.message,"error");}
+}
+async function deletePart(id){
+ if(!confirm("Bu bileşen silinsin mi?"))return;
+ try{const {error}=await client.from("project_parts").delete().eq("id",id);if(error)throw error;await loadData();status("partStatus","Bileşen silindi.","ok");}
+ catch(error){status("partStatus","Bileşen silme hatası: "+error.message,"error");}
+}
+init();
+})();
+</script>
+</body>
+</html>
