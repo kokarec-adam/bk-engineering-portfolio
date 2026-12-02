@@ -26,7 +26,7 @@ button{position:relative;z-index:2;pointer-events:auto}.login-wrap{position:rela
 <header>
 <a class="logo" href="#top">BK <span>/</span> ENGINEERING</a>
 <nav><a href="#projects" data-tr="PROJELER" data-en="PROJECTS">PROJELER</a><a href="#viewer" data-tr="3D MONTAJ" data-en="3D ASSEMBLY">3D MONTAJ</a><a href="#capabilities" data-tr="YETKİNLİKLER" data-en="CAPABILITIES">YETKİNLİKLER</a><a href="#about" data-tr="HAKKIMDA" data-en="ABOUT">HAKKIMDA</a></nav>
-<div class="tools"><a class="admin-link" href="#admin" data-tr="YÖNETİM" data-en="ADMIN">YÖNETİM</a><button class="lang-btn" id="langBtn" aria-label="Change language">🇹🇷</button></div>
+<div class="tools"><a class="admin-link" href="./admin.html" data-tr="YÖNETİM" data-en="ADMIN">YÖNETİM</a><button class="lang-btn" id="langBtn" aria-label="Change language">🇹🇷</button></div>
 </header>
 <main id="top">
 <section class="hero"><div class="inner"><div class="eyebrow" data-tr="MAKİNE MÜHENDİSLİĞİ · TASARIM · ANALİZ" data-en="MECHANICAL ENGINEERING · DESIGN · ANALYSIS">MAKİNE MÜHENDİSLİĞİ · TASARIM · ANALİZ</div><h1>ENGINEERING<br><strong>WITHOUT</strong><br>LIMITS.</h1><p class="lead" data-tr="Tasarım, analiz ve mühendislik. CAD montajlarından hesaplamalara, simülasyonlardan mekanik sistemlere kadar geliştirdiğim projeleri keşfet." data-en="Design, analysis and engineering. Explore my work in CAD assemblies, engineering calculations, simulations and mechanical systems.">Tasarım, analiz ve mühendislik. CAD montajlarından hesaplamalara, simülasyonlardan mekanik sistemlere kadar geliştirdiğim projeleri keşfet.</p><a class="cta" href="#projects" data-tr="PROJELERİ KEŞFET" data-en="EXPLORE PROJECTS">PROJELERİ KEŞFET</a></div></section>
@@ -77,6 +77,17 @@ async function loadProjects(){
  if(supabase){const {data,error}=await supabase.from("projects").select("*").order("created_at",{ascending:false});if(error){setStatus("authStatus","Projeler alınamadı: "+error.message);return;}projects=data||[];const p=await supabase.from("project_parts").select("*").order("created_at");if(p.error){setStatus("authStatus","Parçalar alınamadı: "+p.error.message);return;}parts=p.data||[];}
  else {projects=JSON.parse(localStorage.getItem("bkProjects")||"[]");parts=JSON.parse(localStorage.getItem("bkParts")||"[]");}
  renderProjects();renderAdmin();
+}
+async function loadPublicProjects(){
+ if(!supabase)return;
+ try{
+  const {data,error}=await supabase.from("projects").select("*").order("created_at",{ascending:false});
+  if(error){console.warn("Public projects could not be loaded:",error.message);return;}
+  projects=data||[];
+  const p=await supabase.from("project_parts").select("*").order("created_at",{ascending:true});
+  parts=p.error?[]:(p.data||[]);
+  renderProjects();
+ }catch(error){console.warn("Public portfolio loading failed:",error);}
 }
 function saveLocal(){localStorage.setItem("bkProjects",JSON.stringify(projects));localStorage.setItem("bkParts",JSON.stringify(parts))}
 async function uploadFile(file,path){
@@ -132,6 +143,6 @@ window.showPart=function(id){const p=parts.find(x=>x.id===id);if(!p)return;docum
 function setLanguage(l){language=l;document.documentElement.lang=l;$("langBtn").textContent=l==="tr"?"🇹🇷":"🇬🇧";document.querySelectorAll("[data-tr][data-en]").forEach(e=>e.innerHTML=e.dataset[l]);}
 window.bkLogin=async()=>{const b=$("loginBtn");if(!b)return;const original=b.textContent;b.disabled=true;b.textContent=language==="tr"?"GİRİŞ YAPILIYOR...":"SIGNING IN...";try{await login();}catch(err){setStatus("authStatus","Giriş hatası: "+(err?.message||String(err)));}finally{b.disabled=false;b.textContent=original;}};document.addEventListener("DOMContentLoaded",()=>{const b=$("loginBtn");if(b)b.addEventListener("click",window.bkLogin);$("langBtn").addEventListener("click",()=>setLanguage(language==="tr"?"en":"tr"));$("logoutBtn").addEventListener("click",logout);$("projectForm").addEventListener("submit",saveProject);$("clearFormBtn").addEventListener("click",clearForm);$("addPartBtn").addEventListener("click",addPart);});
 initBackend();renderFilters();projects=demoProjects;renderProjects();
-if(supabase){supabase.auth.getSession().then(async({data})=>{if(data.session){user=data.session.user;if(cfg.adminUserId&&user.id!==cfg.adminUserId){await supabase.auth.signOut();user=null;return;}await loadProjects();setLoggedIn(true);}});}
+if(supabase){loadPublicProjects();supabase.auth.getSession().then(async({data})=>{if(data.session){user=data.session.user;if(cfg.adminUserId&&user.id!==cfg.adminUserId){await supabase.auth.signOut();user=null;return;}await loadProjects();setLoggedIn(true);}}).catch(error=>console.warn("Session restore failed:",error));}
 </script>
 </body></html>
