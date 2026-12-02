@@ -63,7 +63,7 @@ const demoProjects=[
 function setStatus(id,msg){$(id).textContent=msg}
 function escapeHtml(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function initBackend(){
- if(cfg.supabaseUrl&&cfg.supabaseAnonKey&&window.supabase?.createClient){supabase=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);$("backendNotice").textContent="Supabase bağlantı ayarları bulundu. Yönetici hesabı doğrulanır.";}else{$("backendNotice").textContent="Supabase kitaplığı veya config.js yüklenemedi. Sayfayı yenileyip tekrar deneyin.";}}
+ if(cfg.supabaseUrl&&cfg.supabaseAnonKey&&window.supabase?.createClient){supabase=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);$("backendNotice").textContent="Supabase bağlantı ayarları bulundu. Yönetici hesabı doğrulanır.";}else{$("backendNotice").textContent="Supabase kitaplığı veya config.js yüklenemedi. Sayfayı yenileyip tekrar deneyin.";}
 }
 function setLoggedIn(ok){$("loginPanel").classList.toggle("hidden",ok);$("adminWorkspace").classList.toggle("hidden",!ok);if(ok){renderAdmin();}}
 async function login(){
