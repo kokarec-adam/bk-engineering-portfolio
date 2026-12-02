@@ -38,97 +38,67 @@ button{position:relative;z-index:2;pointer-events:auto}.login-wrap{position:rela
 
 </main>
 <script>
-const cfg=window.BK_CONFIG||{};let supabase=null,user=null,projects=[],parts=[],editingId=null,language="tr",filter="All";
+"use strict";
+const cfg=window.BK_CONFIG||{};
+let db=null,projects=[],parts=[],language="tr",filter="All";
 const $=id=>document.getElementById(id);
 const categories=["All","Turbomachinery","Automotive","Aerospace","Marine","Mechanical Design","CFD & Simulation","Manufacturing","Other"];
 const demoProjects=[
-{id:"demo-1",title:"Turbocharger-Based Mini Turbojet",category:"Turbomachinery",description:"Turbocharger kompresörü ve türbinini temel alan kompakt gaz türbini tasarım çalışması. CAD modelleme ve akış analizi.",image_url:"",model_url:"",files:[]},
-{id:"demo-2",title:"Tandem Wing UAV",category:"Aerospace",description:"Tandem kanat konfigürasyonuna sahip İHA konsepti. Aerodinamik değerlendirme ve tasarım çalışması.",image_url:"",model_url:"",files:[]},
-{id:"demo-3",title:"ROV / Mini AUV Platform",category:"Marine",description:"Sualtı gözlem ve araştırma amaçlı uzaktan kumandalı araç konsepti; mekanik yerleşim ve gövde tasarımı.",image_url:"",model_url:"",files:[]}
+{id:"demo-1",title:"Turbocharger-Based Mini Turbojet",category:"Turbomachinery",description:"Turbocharger kompresörü ve türbinini temel alan kompakt gaz türbini tasarım çalışması. CAD modelleme ve akış analizi.",image_url:"",model_url:""},
+{id:"demo-2",title:"Tandem Wing UAV",category:"Aerospace",description:"Tandem kanat konfigürasyonuna sahip İHA konsepti. Aerodinamik değerlendirme ve tasarım çalışması.",image_url:"",model_url:""},
+{id:"demo-3",title:"ROV / Mini AUV Platform",category:"Marine",description:"Sualtı gözlem ve araştırma amaçlı uzaktan kumandalı araç konsepti; mekanik yerleşim ve gövde tasarımı.",image_url:"",model_url:""}
 ];
-function setStatus(id,msg){$(id).textContent=msg}
-function escapeHtml(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function initBackend(){
- if(cfg.supabaseUrl&&cfg.supabaseAnonKey&&window.supabase?.createClient){supabase=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);}
-}
-function setLoggedIn(ok){$("loginPanel").classList.toggle("hidden",ok);$("adminWorkspace").classList.toggle("hidden",!ok);if(ok){renderAdmin();}}
-async function login(){
- const email=$("loginEmail").value.trim(),password=$("loginPassword").value;
- if(!email||!password){setStatus("authStatus","E-posta ve şifre alanlarını doldur.");return;}
- if(supabase){const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error){setStatus("authStatus",error.message);return;}user=data.user;if(cfg.adminUserId&&user.id!==cfg.adminUserId){await supabase.auth.signOut();user=null;setStatus("authStatus","Bu hesap yönetici olarak yetkilendirilmemiş.");return;}await loadProjects();setStatus("authStatus","Giriş başarılı.");setLoggedIn(true);}
- else {if(!email||!password){setStatus("authStatus","Demo girişi için e-posta ve parola alanlarını doldur.");return;}user={email,local:true};projects=JSON.parse(localStorage.getItem("bkProjects")||"[]");parts=JSON.parse(localStorage.getItem("bkParts")||"[]");setStatus("authStatus","Demo oturumu açıldı. Veriler yalnızca bu tarayıcıda tutulur.");setLoggedIn(true);}
-}
-async function logout(){if(supabase)await supabase.auth.signOut();user=null;setLoggedIn(false);setStatus("authStatus","Oturum kapatıldı.");}
-async function loadProjects(){
- if(supabase){const {data,error}=await supabase.from("projects").select("*").order("created_at",{ascending:false});if(error){setStatus("authStatus","Projeler alınamadı: "+error.message);return;}projects=data||[];const p=await supabase.from("project_parts").select("*").order("created_at");if(p.error){setStatus("authStatus","Parçalar alınamadı: "+p.error.message);return;}parts=p.data||[];}
- else {projects=JSON.parse(localStorage.getItem("bkProjects")||"[]");parts=JSON.parse(localStorage.getItem("bkParts")||"[]");}
- renderProjects();renderAdmin();
-}
-async function loadPublicProjects(){
- if(!supabase)return;
- try{
-  const {data,error}=await supabase.from("projects").select("*").order("created_at",{ascending:false});
-  if(error){console.warn("Public projects could not be loaded:",error.message);return;}
-  projects=data||[];
-  const p=await supabase.from("project_parts").select("*").order("created_at",{ascending:true});
-  parts=p.error?[]:(p.data||[]);
-  renderProjects();
- }catch(error){console.warn("Public portfolio loading failed:",error);}
-}
-function saveLocal(){localStorage.setItem("bkProjects",JSON.stringify(projects));localStorage.setItem("bkParts",JSON.stringify(parts))}
-async function uploadFile(file,path){
- if(!supabase)return URL.createObjectURL(file);
- const {data,error}=await supabase.storage.from("portfolio").upload(path,file,{upsert:true});if(error)throw error;
- const {data:publicData}=supabase.storage.from("portfolio").getPublicUrl(data.path);return publicData.publicUrl;
-}
-async function saveProject(e){
- e.preventDefault();if(!user)return;
- const id=$("projectId").value||crypto.randomUUID(),old=projects.find(x=>x.id===id);
- const title=$("projectTitle").value.trim(),category=$("projectCategory").value,description=$("projectDescription").value.trim();
- if(!title||!description)return;
- try{
-  let image_url=old?.image_url||"",model_url=old?.model_url||"",files=old?.files||[];
-  const imageFile=$("projectImage").files[0],modelFile=$("projectModel").files[0],cadFiles=[...$("projectCad").files];
-  if(!supabase&&(imageFile||modelFile||cadFiles.length)){throw new Error("Dosya yüklemek için Supabase ayarlarını tamamlamalısın. Demo modu yalnızca proje metinlerini saklar.");}
-  if(imageFile)image_url=await uploadFile(imageFile,user.id+"/"+id+"/cover-"+imageFile.name);
-  if(modelFile)model_url=await uploadFile(modelFile,user.id+"/"+id+"/model-"+modelFile.name);
-  for(const file of cadFiles){const url=await uploadFile(file,user.id+"/"+id+"/files/"+file.name);files.push({name:file.name,url});}
-  const row={id,title,category,description,image_url,model_url,files,updated_at:new Date().toISOString()};
-  if(supabase){const {error}=await supabase.from("projects").upsert(row);if(error)throw error;}
-  else {if(old)projects=projects.map(p=>p.id===id?row:p);else projects.unshift(row);saveLocal();}
-  await loadProjects();clearForm();setStatus("formStatus","Proje kaydedildi.");
- }catch(err){setStatus("formStatus","Hata: "+(err.message||err));}
-}
-function clearForm(){editingId=null;$("projectForm").reset();$("projectId").value="";$("formTitle").textContent=language==="tr"?"YENİ PROJE EKLE":"ADD NEW PROJECT";}
-function editProject(id){const p=projects.find(x=>x.id===id);if(!p)return;$("projectId").value=p.id;$("projectTitle").value=p.title;$("projectCategory").value=p.category;$("projectDescription").value=p.description;editingId=id;$("formTitle").textContent=language==="tr"?"PROJEYİ DÜZENLE":"EDIT PROJECT";$("admin").scrollIntoView({behavior:"smooth"});}
-async function deleteProject(id){
- if(!confirm("Bu projeyi silmek istediğine emin misin?"))return;
- try{if(supabase){const {error}=await supabase.from("projects").delete().eq("id",id);if(error)throw error;await supabase.from("project_parts").delete().eq("project_id",id);}else{projects=projects.filter(p=>p.id!==id);parts=parts.filter(p=>p.project_id!==id);saveLocal();}await loadProjects();}catch(e){setStatus("formStatus","Silme hatası: "+e.message);}
-}
-async function addPart(){
- if(!user)return;const project_id=$("partProject").value,name=$("partName").value.trim();if(!project_id||!name){setStatus("partStatus","Önce proje seç ve parça adını yaz.");return;}
- const row={id:crypto.randomUUID(),project_id,name,part_number:$("partCode").value.trim(),material:$("partMat").value.trim(),description:$("partDescription").value.trim()};
- try{if(supabase){const {error}=await supabase.from("project_parts").insert(row);if(error)throw error;}else{parts.push(row);saveLocal();}["partName","partCode","partMat","partDescription"].forEach(id=>$(id).value="");await loadProjects();setStatus("partStatus","Parça eklendi.");}catch(e){setStatus("partStatus","Hata: "+e.message);}
-}
-async function deletePart(id){if(!confirm("Parçayı silmek istiyor musun?"))return;try{if(supabase){const {error}=await supabase.from("project_parts").delete().eq("id",id);if(error)throw error;}else{parts=parts.filter(p=>p.id!==id);saveLocal();}await loadProjects();}catch(e){setStatus("partStatus","Silme hatası: "+e.message);}}
+function safe(value=""){return String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
 function renderFilters(){
- $("filters").innerHTML=categories.map(c=>'<button class="filter '+(filter===c?'active':'')+'" data-filter="'+escapeHtml(c)+'">'+escapeHtml(c==="All"?"ALL":c.toUpperCase())+'</button>').join("");
- document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{filter=b.dataset.filter;renderFilters();renderProjects();});
+ const host=$("filters");if(!host)return;
+ host.innerHTML=categories.map(cat=>'<button type="button" class="filter '+(filter===cat?"active":"")+'" data-filter="'+safe(cat)+'">'+safe(cat==="All"?"ALL":cat.toUpperCase())+"</button>").join("");
+ host.querySelectorAll("[data-filter]").forEach(button=>button.addEventListener("click",()=>{filter=button.dataset.filter;renderFilters();renderProjects();}));
 }
 function renderProjects(){
- const list=projects.filter(p=>filter==="All"||p.category===filter);
- $("projectGrid").innerHTML=list.length?list.map(p=>'<article class="project-card"><div class="project-image">'+(p.image_url?'<img src="'+escapeHtml(p.image_url)+'" alt="'+escapeHtml(p.title)+'">':'<span class="project-placeholder">BK / ENGINEERING</span>')+'</div><div class="project-info"><div class="project-category">'+escapeHtml(p.category||"PROJECT")+'</div><h3>'+escapeHtml(p.title)+'</h3><p>'+escapeHtml(p.description)+'</p><a class="project-open" href="#viewer" onclick="selectProject(\''+String(p.id).replace(/'/g,"\\'")+'\')">VIEW PROJECT ↗</a></div></article>').join(""):'<div class="empty">Henüz proje eklenmedi. Yönetim panelinden ilk projenı oluştur.</div>';
+ const grid=$("projectGrid");if(!grid)return;
+ const visible=projects.filter(project=>filter==="All"||project.category===filter);
+ grid.innerHTML=visible.length?visible.map(project=>'<article class="project-card"><div class="project-image">'+(project.image_url?'<img src="'+safe(project.image_url)+'" alt="'+safe(project.title)+'">':'<span class="project-placeholder">BK / ENGINEERING</span>')+'</div><div class="project-info"><div class="project-category">'+safe(project.category||"PROJECT")+'</div><h3>'+safe(project.title)+'</h3><p>'+safe(project.description)+'</p><a class="project-open" href="#viewer" data-open-project="'+safe(project.id)+'">VIEW PROJECT ↗</a></div></article>').join(""):'<div class="empty">Henüz yayınlanmış proje bulunmuyor.</div>';
+ grid.querySelectorAll("[data-open-project]").forEach(link=>link.addEventListener("click",()=>selectProject(link.dataset.openProject)));
 }
-function renderAdmin(){
- $("adminProjectList").innerHTML=projects.length?projects.map(p=>'<div class="admin-item"><div><strong>'+escapeHtml(p.title)+'</strong><small>'+escapeHtml(p.category)+' · '+(parts.filter(x=>x.project_id===p.id).length)+' parça · '+(p.files?.length||0)+' dosya</small></div><div class="admin-item-actions"><button onclick="editProject(\''+p.id+'\')">DÜZENLE</button><button onclick="deleteProject(\''+p.id+'\')">SİL</button></div></div>').join(""):'<div class="notice">Henüz kayıtlı proje yok.</div>';
- $("partProject").innerHTML=projects.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.title)+'</option>').join("");
- $("adminPartList").innerHTML=parts.length?parts.map(p=>'<div class="admin-item"><div><strong>'+escapeHtml(p.name)+'</strong><small>'+escapeHtml(p.part_number||"")+' · '+escapeHtml(p.material||"")+'</small></div><div class="admin-item-actions"><button onclick="deletePart(\''+p.id+'\')">SİL</button></div></div>').join(""):'<div class="notice">Henüz bileşen eklenmedi.</div>';
+function selectProject(id){
+ const project=projects.find(item=>item.id===id);if(!project)return;
+ const related=parts.filter(part=>part.project_id===id);
+ const tree=$("partTree");
+ tree.innerHTML=related.length?related.map((part,index)=>'<button type="button" class="part" data-part-id="'+safe(part.id)+'"><span>'+safe(part.name)+'</span><span>'+String(index+1).padStart(2,"0")+'</span></button>').join(""):'<div class="model-placeholder">Bu projeye henüz parça eklenmemiş.</div>';
+ tree.querySelectorAll("[data-part-id]").forEach(button=>button.addEventListener("click",()=>showPart(button.dataset.partId,button)));
+ const preview=$("modelPlaceholder");
+ preview.innerHTML=project.model_url?'<a href="'+safe(project.model_url)+'" target="_blank" rel="noopener">3D dosyasını yeni sekmede aç ↗</a>':'Bu projeye GLB/GLTF modeli yüklenmemiş.';
+ $("modelState").textContent=project.model_url?"MODEL FILE AVAILABLE":"NO MODEL";
+ $("partTitle").textContent=project.title;$("partNumber").textContent=project.category||"—";$("partMaterial").textContent="—";$("partDesc").textContent=project.description||"—";
 }
-window.selectProject=function(id){const p=projects.find(x=>x.id===id);if(!p)return;const list=parts.filter(x=>x.project_id===id);$("partTree").innerHTML=list.length?list.map((x,i)=>'<button class="part" onclick="showPart(\''+x.id+'\')"><span>'+escapeHtml(x.name)+'</span><span>'+String(i+1).padStart(2,"0")+'</span></button>').join(""):'<div class="model-placeholder">Bu projeye henüz parça eklenmemiş.</div>';$("modelPlaceholder").innerHTML=p.model_url?'<a href="'+escapeHtml(p.model_url)+'" target="_blank" rel="noopener">3D dosyasını yeni sekmede aç ↗</a>':'Bu projeye GLB/GLTF modeli yüklenmemiş.';$("modelState").textContent=p.model_url?"MODEL FILE AVAILABLE":"NO MODEL";$("partTitle").textContent=p.title;$("partNumber").textContent=p.category;$("partMaterial").textContent="—";$("partDesc").textContent=p.description;};
-window.showPart=function(id){const p=parts.find(x=>x.id===id);if(!p)return;document.querySelectorAll(".part").forEach(x=>x.classList.remove("active"));event?.currentTarget?.classList.add("active");$("partTitle").textContent=p.name;$("partNumber").textContent=p.part_number||"—";$("partMaterial").textContent=p.material||"—";$("partDesc").textContent=p.description||"—";};
-function setLanguage(l){language=l;document.documentElement.lang=l;$("langBtn").textContent=l==="tr"?"🇹🇷":"🇬🇧";document.querySelectorAll("[data-tr][data-en]").forEach(e=>e.innerHTML=e.dataset[l]);}
-window.bkLogin=async()=>{const b=$("loginBtn");if(!b)return;const original=b.textContent;b.disabled=true;b.textContent=language==="tr"?"GİRİŞ YAPILIYOR...":"SIGNING IN...";try{await login();}catch(err){const s=$("authStatus");if(s)s.textContent="Giriş hatası: "+(err?.message||String(err));}finally{b.disabled=false;b.textContent=original;}};document.addEventListener("DOMContentLoaded",()=>{const b=$("loginBtn");if(b)b.addEventListener("click",window.bkLogin);const lang=$("langBtn");if(lang)lang.addEventListener("click",()=>setLanguage(language==="tr"?"en":"tr"));const logoutButton=$("logoutBtn");if(logoutButton)logoutButton.addEventListener("click",logout);const form=$("projectForm");if(form)form.addEventListener("submit",saveProject);const clear=$("clearFormBtn");if(clear)clear.addEventListener("click",clearForm);const addPartButton=$("addPartBtn");if(addPartButton)addPartButton.addEventListener("click",addPart);});
-initBackend();renderFilters();projects=demoProjects;renderProjects();
-if(supabase){loadPublicProjects();supabase.auth.getSession().then(async({data})=>{if(data.session){user=data.session.user;if(cfg.adminUserId&&user.id!==cfg.adminUserId){await supabase.auth.signOut();user=null;return;}await loadProjects();setLoggedIn(true);}}).catch(error=>console.warn("Session restore failed:",error));}
+function showPart(id,button){
+ const part=parts.find(item=>item.id===id);if(!part)return;
+ document.querySelectorAll(".part").forEach(element=>element.classList.remove("active"));
+ if(button)button.classList.add("active");
+ $("partTitle").textContent=part.name;$("partNumber").textContent=part.part_number||"—";$("partMaterial").textContent=part.material||"—";$("partDesc").textContent=part.description||"—";
+}
+function setLanguage(next){
+ language=next;document.documentElement.lang=next;$("langBtn").textContent=next==="tr"?"🇹🇷":"🇬🇧";
+ document.querySelectorAll("[data-tr][data-en]").forEach(element=>element.innerHTML=element.dataset[next]);
+}
+async function loadPublicProjects(){
+ if(!db)return;
+ try{
+  const projectResult=await db.from("projects").select("*").order("created_at",{ascending:false});
+  if(projectResult.error)throw projectResult.error;
+  const partResult=await db.from("project_parts").select("*").order("created_at",{ascending:true});
+  projects=projectResult.data||[];parts=partResult.error?[]:(partResult.data||[]);
+  renderProjects();
+ }catch(error){console.error("Public portfolio data load failed:",error);const grid=$("projectGrid");if(grid)grid.innerHTML='<div class="empty">Projeler şu anda yüklenemiyor. Lütfen daha sonra tekrar deneyin.</div>';}
+}
+function init(){
+ renderFilters();projects=demoProjects;renderProjects();
+ const langButton=$("langBtn");if(langButton)langButton.addEventListener("click",()=>setLanguage(language==="tr"?"en":"tr"));
+ if(cfg.supabaseUrl&&cfg.supabaseAnonKey&&window.supabase&&typeof window.supabase.createClient==="function"){
+  try{db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);loadPublicProjects();}
+  catch(error){console.error("Supabase initialization failed:",error);}
+ }
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 </script>
 </body></html>
