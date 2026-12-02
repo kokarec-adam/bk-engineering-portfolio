@@ -39,18 +39,18 @@ create policy "Public can read project parts"
 on public.project_parts for select using (true);
 
 -- IMPORTANT: administrator-only policies are tied to the specific Auth user UUID.
--- Replace f72ade7f-41f0-4428-a038-1f054971f110 in both policies with your own Supabase Auth UID.
+-- Replace f10e722a-18ef-451c-a6d2-4046e505afeb in both policies with your own Supabase Auth UID.
 drop policy if exists "Admin manages projects" on public.projects;
 create policy "Admin manages projects"
 on public.projects for all
-using (auth.uid() = 'f72ade7f-41f0-4428-a038-1f054971f110'::uuid)
-with check (auth.uid() = 'f72ade7f-41f0-4428-a038-1f054971f110'::uuid);
+using (auth.uid() = 'f10e722a-18ef-451c-a6d2-4046e505afeb'::uuid)
+with check (auth.uid() = 'f10e722a-18ef-451c-a6d2-4046e505afeb'::uuid);
 
 drop policy if exists "Admin manages project parts" on public.project_parts;
 create policy "Admin manages project parts"
 on public.project_parts for all
-using (auth.uid() = 'f72ade7f-41f0-4428-a038-1f054971f110'::uuid)
-with check (auth.uid() = 'f72ade7f-41f0-4428-a038-1f054971f110'::uuid);
+using (auth.uid() = 'f10e722a-18ef-451c-a6d2-4046e505afeb'::uuid)
+with check (auth.uid() = 'f10e722a-18ef-451c-a6d2-4046e505afeb'::uuid);
 
 -- Private storage bucket for original CAD files; uploaded assets can be signed/downloaded
 -- only by the admin policy below. Public image delivery can instead use a separate public bucket.
@@ -61,20 +61,20 @@ on conflict (id) do update set public = false, file_size_limit = 524288000;
 drop policy if exists "Admin uploads portfolio files" on storage.objects;
 create policy "Admin uploads portfolio files"
 on storage.objects for insert
-with check (bucket_id = 'portfolio' and auth.uid() = 'f72ade7f-41f0-4428-a038-1f054971f110'::uuid);
+with check (bucket_id = 'portfolio' and auth.uid() = 'f10e722a-18ef-451c-a6d2-4046e505afeb'::uuid);
 
 drop policy if exists "Admin reads portfolio files" on storage.objects;
 create policy "Admin reads portfolio files"
 on storage.objects for select
-using (bucket_id = 'portfolio' and auth.uid() = 'f72ade7f-41f0-4428-a038-1f054971f110'::uuid);
+using (bucket_id = 'portfolio' and auth.uid() = 'f10e722a-18ef-451c-a6d2-4046e505afeb'::uuid);
 
 drop policy if exists "Admin updates portfolio files" on storage.objects;
 create policy "Admin updates portfolio files"
 on storage.objects for update
-using (bucket_id = 'portfolio' and auth.uid() = 'f72ade7f-41f0-4428-a038-1f054971f110'::uuid)
-with check (bucket_id = 'portfolio' and auth.uid() = 'f72ade7f-41f0-4428-a038-1f054971f110'::uuid);
+using (bucket_id = 'portfolio' and auth.uid() = 'f10e722a-18ef-451c-a6d2-4046e505afeb'::uuid)
+with check (bucket_id = 'portfolio' and auth.uid() = 'f10e722a-18ef-451c-a6d2-4046e505afeb'::uuid);
 
 drop policy if exists "Admin deletes portfolio files" on storage.objects;
 create policy "Admin deletes portfolio files"
 on storage.objects for delete
-using (bucket_id = 'portfolio' and auth.uid() = 'f72ade7f-41f0-4428-a038-1f054971f110'::uuid);
+using (bucket_id = 'portfolio' and auth.uid() = 'f10e722a-18ef-451c-a6d2-4046e505afeb'::uuid);
